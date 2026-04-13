@@ -30,16 +30,11 @@ def parse_args():
     )
     parser.add_argument("--cluster_similarity_threshold", type=float, default=0.72)
     parser.add_argument("--seed", type=int, default=11)
-    parser.add_argument("--prc_construction", type=str, choices=["substitution", "frs_approx", "prc"], default="prc")
     parser.add_argument("--security_parameter", type=int, default=6)
-    parser.add_argument("--fold", type=int, default=2)
-    parser.add_argument("--noise_rate", type=float, default=0.05)
-    parser.add_argument("--false_positive_bits", type=int, default=10)
-    parser.add_argument("--repetition_factor", type=int, default=5)
-    parser.add_argument("--allowed_test_mismatches", type=int, default=1)
-    parser.add_argument("--recovery_trials", type=int, default=256)
-    parser.add_argument("--match_hamming_radius", type=int, default=0)
-    parser.add_argument("--min_agreement_ratio", type=float, default=0.4)
+    parser.add_argument("--noise_rate", type=float, default=0.0)
+    parser.add_argument("--false_positive_rate", type=float, default=1e-6)
+    parser.add_argument("--parity_weight", type=int, default=3)
+    parser.add_argument("--block_length", type=int, default=0)
     parser.add_argument(
         "--attack_methods",
         nargs="+",
@@ -96,11 +91,9 @@ def main():
             "model_backend": args.model_backend,
             "hf_model_id": args.hf_model_id,
             "cluster_backend": args.cluster_backend,
-            "prc_construction": args.prc_construction,
             "security_parameter": args.security_parameter,
-            "false_positive_bits": args.false_positive_bits,
-            "repetition_factor": args.repetition_factor,
-            "allowed_test_mismatches": args.allowed_test_mismatches,
+            "parity_weight": args.parity_weight,
+            "false_positive_rate": args.false_positive_rate,
             "max_synonym_clusters": args.max_synonym_clusters,
             "max_new_tokens": args.max_new_tokens,
             "target_fpr": args.target_fpr,

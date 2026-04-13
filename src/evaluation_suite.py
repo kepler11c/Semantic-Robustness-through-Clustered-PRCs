@@ -55,18 +55,10 @@ def build_synonym_codec(corpus_text, args):
 
 def build_prc_parameters(args):
     return PRCParameters(
-        construction=args.prc_construction,
-        security_parameter=args.security_parameter,
-        fold=args.fold,
-        noise_rate=args.noise_rate,
-        false_positive_bits=args.false_positive_bits,
-        repetition_factor=args.repetition_factor,
-        allowed_test_mismatches=args.allowed_test_mismatches,
-        recovery_trials=args.recovery_trials,
-        match_hamming_radius=args.match_hamming_radius,
-        min_agreement_ratio=args.min_agreement_ratio,
-        parity_weight=getattr(args, "parity_weight", 3),
+        security_parameter=getattr(args, "security_parameter", 6),
+        noise_rate=getattr(args, "noise_rate", 0.0),
         false_positive_rate=getattr(args, "false_positive_rate", 1e-6),
+        parity_weight=getattr(args, "parity_weight", 3),
         block_length=getattr(args, "block_length", 0),
     )
 

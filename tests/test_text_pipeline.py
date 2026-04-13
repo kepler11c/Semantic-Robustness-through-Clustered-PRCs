@@ -37,7 +37,7 @@ class TextPipelineTest(unittest.TestCase):
         self.assertEqual(remainder, "")
 
     def test_prc_detects_its_own_codeword(self):
-        params = PRCParameters(security_parameter=16, fold=2, recovery_trials=128, min_agreement_ratio=0.4)
+        params = PRCParameters(security_parameter=6, block_length=128)
         key = create_key(params, seed=3)
         prc = LatestPRC(key)
         encoded = prc.encode(seed=5)
@@ -58,7 +58,7 @@ class TextPipelineTest(unittest.TestCase):
         codec = HuffmanCodec.from_probabilities(
             {cluster.cluster_id: cluster.prior for cluster in synonym_clusters}
         )
-        key = create_key(PRCParameters(security_parameter=16, fold=2, recovery_trials=128), seed=7)
+        key = create_key(PRCParameters(security_parameter=6, block_length=128), seed=7)
         watermarker = TextWatermarker(
             model=model,
             codec=codec,
@@ -96,16 +96,11 @@ class TextPipelineTest(unittest.TestCase):
                 cluster_embedding_model="sentence-transformers/all-MiniLM-L6-v2",
                 cluster_similarity_threshold=0.72,
                 seed=5,
-                prc_construction="substitution",
                 security_parameter=6,
-                fold=2,
-                noise_rate=0.05,
-                false_positive_bits=8,
-                repetition_factor=3,
-                allowed_test_mismatches=1,
-                recovery_trials=64,
-                match_hamming_radius=0,
-                min_agreement_ratio=0.4,
+                noise_rate=0.0,
+                false_positive_rate=1e-6,
+                parity_weight=3,
+                block_length=128,
             )
             records, components = generate_records(args)
             summary = evaluate_ours_records(
