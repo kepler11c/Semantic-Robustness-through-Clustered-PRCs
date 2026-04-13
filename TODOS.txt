@@ -1,0 +1,6 @@
+1. change the attacks from hand written local to Dipper
+2. Run both systems on the same prompt 
+    a. update the evaluation pipeline on SemaMark 
+    b. this includes updating the attack 
+    c. and ensure there is consistency between the input the systems are being tested on 
+3. evaluate end to end. 

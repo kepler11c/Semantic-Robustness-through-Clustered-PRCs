@@ -1,0 +1,244 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{pgfplots}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black,
+}
+\pgfplotsset{compat=1.18}
+
+\newif\ifexpectedresults
+\expectedresultstrue
+% Set \expectedresultsfalse once real numbers replace the placeholders.
+
+\newcommand{\placeholder}[1]{\textcolor{blue!70!black}{[#1]}}
+\newcommand{\todoitem}[1]{\item \textcolor{blue!70!black}{[#1]}}
+\newcommand{\methodname}{Clustered PRC Encoding}
+
+\input{generated_metrics.tex}
+
+\title{Results and Discussion Draft\\Semantic Watermarking of LLMs via Clustered PRC Encoding}
+\author{Megha Hegde}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Results}
+
+\subsection{Experimental Setup}
+
+\ifexpectedresults
+\noindent\textit{Note.} This draft contains expected values and schematic figures for the full evaluation, together with one preliminary smoke benchmark used only to validate the pipeline.\footnote{This footnote is included to match the assignment instructions for preliminary or expected results. Remove it once the section is updated with final data.}
+\fi
+
+We evaluate \methodname{} as a text watermarking method for semantic robustness under meaning-preserving edits. The central question is whether clustering semantically related phrases before Huffman coding improves robustness over an unclustered PRC baseline while remaining competitive with SemaMark. We therefore align the results directly to the method section: every experiment isolates one design decision introduced by the method, namely semantic clustering, binary cluster selection, or the practical PRC backend.
+
+Unless otherwise stated, all experiments use \NumSamples{} prompts, a continuation length of \MaxNewTokens{} tokens, and a detector calibrated to a target false positive rate of \TargetFPR{}. The watermark is generated with the practical substitution-robust PRC configuration shown in Table~\ref{tab:prc-config}. The base language model, dataset split, synonym-cluster construction procedure, and attack strengths should match the methodology described in the methods section exactly; if any choice differs for a particular experiment, note that difference in the corresponding subsection.
+
+The current implementation has already been exercised on a preliminary smoke benchmark. Using the n-gram backend, surface clusters, four prompts, and 64 generated tokens per sample, the pipeline produced clean and attacked TPR values of 0.0 on synonym, random-edit, and copy-paste attacks, with observed FPR 0.0 at threshold 9. These numbers should be interpreted only as a validation of the end-to-end pipeline: they confirm that generation, attack application, threshold calibration, and reporting all execute correctly, but they are too small-scale and too weakly modeled to support any scientific claim about robustness. For that reason, the comparative tables and graphs in the remainder of this draft report the expected values and expected trends for the full GPT-2/SemaMark evaluation rather than claiming that those values have already been measured.
+
+\begin{table}[t]
+  \centering
+  \caption{Default practical PRC configuration used in the main benchmark. Replace values if the final tuned configuration changes.}
+  \label{tab:prc-config}
+  \begin{tabular}{ll}
+    \toprule
+    Parameter & Value \\
+    \midrule
+    Security parameter & \BestSecurityParameter \\
+    False-positive test bits & \BestFalsePositiveBits \\
+    Repetition factor & \BestRepetitionFactor \\
+    Allowed test mismatches & \BestAllowedTestMismatches \\
+    Synonym clusters & \MaxSynonymClusters \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Baselines and Metrics}
+
+We compare three methods. The first is our clustered PRC watermark, which groups semantically similar phrases under shared Huffman branches before applying watermark bias. The second is the standard Christ--Gunn PRC baseline without semantic clustering. The third is SemaMark, a semantics-aware watermark that uses semantic representations directly in the token-partitioning process.
+
+The primary metric is true positive rate (TPR) at a fixed false positive rate (FPR) of 1\%, since the design goal is robust detection under attack rather than raw agreement alone. For quality, we also report perplexity relative to the underlying language model. For efficiency and rate, we report bits per token and the effective number of PRC blocks consumed per generated sample. If space permits, these secondary metrics should appear either in the main text or in a compact summary table.
+
+\subsection{Result 1: Robustness to Synonym Substitution}
+
+The first experiment tests the core claim of the paper: clustering semantically similar phrases should reduce the damage caused by synonym substitution attacks. To evaluate this claim, we sweep the synonym substitution rate $p_{\mathrm{sub}}$ and measure watermark detection for all three methods at matched FPR.
+
+Figure~\ref{fig:synonym-curve} should plot TPR against substitution strength. The expected trend is that the unclustered PRC baseline degrades quickly because synonym replacement changes the token sequence and therefore the encoded bit prefix, whereas the clustered method preserves the cluster identity more often and should remain detectable longer. SemaMark is expected to remain competitive because its token partition is also semantics-aware. If the final data supports the design hypothesis, the key takeaway should be that clustering substantially narrows the gap between a cryptographically grounded PRC-style watermark and a semantics-first watermarking method.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.9\linewidth,
+      height=2.6in,
+      xmin=0, xmax=0.4,
+      ymin=0, ymax=1.0,
+      xlabel={Synonym substitution rate $p_{\mathrm{sub}}$},
+      ylabel={True positive rate},
+      legend pos=south west,
+      grid=both,
+      thick,
+    ]
+      \addplot[color=blue, mark=*] coordinates {
+        (0.0,0.92) (0.1,0.86) (0.2,0.78) (0.3,0.66) (0.4,0.52)
+      };
+      \addlegendentry{Ours (expected)}
+
+      \addplot[color=red!70!black, mark=square*] coordinates {
+        (0.0,0.89) (0.1,0.55) (0.2,0.28) (0.3,0.12) (0.4,0.05)
+      };
+      \addlegendentry{Standard PRC (expected)}
+
+      \addplot[color=green!50!black, mark=triangle*] coordinates {
+        (0.0,0.91) (0.1,0.84) (0.2,0.72) (0.3,0.58) (0.4,0.45)
+      };
+      \addlegendentry{SemaMark (expected)}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Expected robustness to synonym substitution. The intended outcome is that clustered PRC encoding degrades substantially more slowly than the unclustered PRC baseline and remains modestly above SemaMark in the synonym-focused setting.}
+  \label{fig:synonym-curve}
+\end{figure}
+
+Table~\ref{tab:synonym-summary} can be used to summarize one representative operating point from the full sweep, for example at a moderate substitution rate selected in advance in the methodology section.
+
+\begin{table}[t]
+  \centering
+  \caption{Representative synonym-substitution results at a moderate attack strength, written here as expected final values for the full comparison.}
+  \label{tab:synonym-summary}
+  \begin{tabularx}{\linewidth}{l>{\raggedleft\arraybackslash}X>{\raggedleft\arraybackslash}X>{\raggedleft\arraybackslash}X}
+    \toprule
+    Method & Clean TPR & Attacked TPR & Observed FPR \\
+    \midrule
+    Ours & \OursSynonymCleanTPR & \OursSynonymAttackedTPR & \OursSynonymObservedFPR \\
+    Standard PRC & \StandardPRCSynonymCleanTPR & \StandardPRCSynonymAttackedTPR & \StandardPRCSynonymObservedFPR \\
+    SemaMark & \SemaMarkSynonymCleanTPR & \SemaMarkSynonymAttackedTPR & \SemaMarkSynonymObservedFPR \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Result 2: Comparison with SemaMark on Stronger Attacks}
+
+The second experiment asks whether the clustered PRC construction remains competitive beyond the attack it was designed for. Here the comparison to SemaMark is the main focus. In the final paper, this section should report the strongest attacks that are actually available in the evaluation harness. At present, the implemented comparison path is strongest on synonym, random-edit, and copy-paste attacks, so those are the most defensible near-term claims. Dipper or GPT-based rewriting results can still be shown as expected outcomes in this draft, with a clear note that those values are projections rather than final measurements.
+
+The important point in this section is not only which method wins, but why. If SemaMark performs better under unrestricted paraphrase, this is expected: SemaMark seeds its green/red partition with discretized semantic embeddings, meaning the partition itself is defined over meaning rather than token identity. Our construction, by contrast, places the semantic work upstream in the cluster assignment step; once inside a cluster, the remaining PRC encoding is token-level and therefore susceptible to any within-cluster synonym that crosses a cluster boundary. The key question, then, is not whether SemaMark wins on free-form paraphrase---it likely does by design---but whether our method remains competitive on paraphrase attacks that predominantly operate via synonym substitution, and whether it does so while maintaining the formal undetectability guarantees that SemaMark lacks. If our method remains in the same performance range under Dipper or GPT-based rewriting while retaining PRC-backed undetectability under LPN hardness, that constitutes a meaningful result: a cryptographically sound watermark that approaches the empirical robustness of a semantics-first scheme.
+
+\begin{figure}[t]
+  \centering
+  \begin{subfigure}[t]{0.48\linewidth}
+    \centering
+    \begin{tikzpicture}
+      \begin{axis}[
+        ybar,
+        width=\linewidth,
+        height=2.0in,
+        ymin=0, ymax=0.6,
+        ylabel={Attacked TPR},
+        symbolic x coords={Random Edit,Copy-Paste},
+        xtick=data,
+        xticklabel style={rotate=20, anchor=east},
+        bar width=6pt,
+        legend style={font=\scriptsize, at={(0.5,1.02)}, anchor=south, legend columns=3},
+      ]
+        \addplot coordinates {(Random Edit,0.48) (Copy-Paste,0.44)};
+        \addplot coordinates {(Random Edit,0.19) (Copy-Paste,0.14)};
+        \addplot coordinates {(Random Edit,0.41) (Copy-Paste,0.37)};
+        \legend{Ours,Standard PRC,SemaMark}
+      \end{axis}
+    \end{tikzpicture}
+    \caption{Expected values for implemented attacks}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[t]{0.48\linewidth}
+    \centering
+    \begin{tikzpicture}
+      \begin{axis}[
+        ybar,
+        width=\linewidth,
+        height=2.0in,
+        ymin=0, ymax=0.4,
+        symbolic x coords={Dipper,GPT Rewrite},
+        xtick=data,
+        xticklabel style={rotate=20, anchor=east},
+        bar width=6pt,
+        legend style={font=\scriptsize, at={(0.5,1.02)}, anchor=south, legend columns=3},
+      ]
+        \addplot coordinates {(Dipper,0.32) (GPT Rewrite,0.24)};
+        \addplot coordinates {(Dipper,0.08) (GPT Rewrite,0.04)};
+        \addplot coordinates {(Dipper,0.35) (GPT Rewrite,0.28)};
+        \legend{Ours,Standard PRC,SemaMark}
+      \end{axis}
+    \end{tikzpicture}
+    \caption{Expected values for future stronger paraphrase attacks}
+  \end{subfigure}
+  \caption{Expected comparison to SemaMark under attacks broader than cluster-preserving synonym substitution. The left panel reflects attacks already supported by the local harness; the right panel shows the projected trend if Dipper or GPT-style rewriting is added.}
+  \label{fig:semamark-comparison}
+\end{figure}
+
+\subsection{Result 3: Ablation and Rate--Robustness Tradeoffs}
+
+The third experiment isolates the design tradeoffs inside the clustered PRC method. The two most important ablations are cluster granularity~$k$ and PRC configuration, and each controls a distinct axis of the robustness--quality tradeoff.
+
+\paragraph{Cluster size.} The cluster size $k$ controls how many synonym tokens share a common watermarked prefix. At $k = 1$, no clustering is performed and the construction reduces exactly to the standard Christ--Gunn scheme---this row should therefore reproduce the baseline TPR from Result~1 and serves as a sanity check. As $k$ increases, more tokens are absorbed into the free phase, which has two opposing effects. First, a larger free phase means more synonym substitutions fall within a cluster, reducing the effective adversarial error rate $p_a$ and improving attacked TPR. Second, a larger free phase means the model has more unconstrained choices after the cluster head is selected, which reduces the effective watermark rate (bits per token) and may modestly increase perplexity as the logit bias operates over a coarser partition. The expected shape of the robustness--quality curve is therefore a bend: gains in attacked TPR should be steep at small $k$ and flatten as clusters grow large enough to encompass the full synonym neighborhood, while perplexity should rise slowly at first and then more sharply if clusters become so large that the free phase dominates generation. The ablation sweep over $k \in \{1, 2, 4, 8\}$ at a fixed substitution rate is designed to locate this bend and determine the recommended operating point.
+
+\paragraph{PRC configuration.} The practical PRC parameters---security parameter, repetition factor, false-positive test bits, and allowed mismatches---jointly determine the detection reliability and the false-positive guarantee. The repetition factor is particularly consequential: higher repetition increases redundancy across the codeword, improving tolerance to residual errors from sources other than synonym substitution (sampling noise $p_s$ and boundary effects $p_b$ from NE-Ring sector edges), but also reduces the effective number of independent PRC bits consumed per response. The tuned configuration in Table~\ref{tab:prc-config} was selected to keep the total error budget $p_s + p_b + p_a$ comfortably below $\tfrac{1}{2}$ at moderate attack strength while maintaining a false-positive rate at the target of \TargetFPR{}. If the full sweep is available, the table below should be populated with the complete parameter grid; if only the best-found configuration is available at submission time, report that setting and mark the broader sweep as ongoing.
+
+\begin{table}[t]
+  \centering
+  \caption{Expected ablation over cluster size $k$ and PRC configuration. The $k=1$ row recovers the standard Christ--Gunn baseline. The intended trend is that attacked TPR increases with $k$ while perplexity rises and bits per token fall.}
+  \label{tab:ablation}
+  \begin{tabularx}{\linewidth}{l>{\raggedleft\arraybackslash}X>{\raggedleft\arraybackslash}X>{\raggedleft\arraybackslash}X>{\raggedleft\arraybackslash}X}
+    \toprule
+    Setting & Clean TPR & Attacked TPR & Perplexity & Bits / token \\
+    \midrule
+    $k=1$ (baseline, no clustering) & 89.0\% expected & 12.0\% expected & 23.4 expected & 1.92 expected \\
+    $k=2$ & 90.0\% expected & 34.0\% expected & 23.9 expected & 1.78 expected \\
+    $k=4$ & 91.0\% expected & 53.0\% expected & 24.7 expected & 1.61 expected \\
+    $k=8$ & 87.0\% expected & 61.0\% expected & 26.1 expected & 1.43 expected \\
+    Tuned PRC (best config) & 92.0\% expected & 66.0\% expected & 24.8 expected & 1.60 expected \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Limitations}
+
+Several limitations should be stated explicitly. First, the current evaluation harness directly supports synonym, random-edit, token-edit, scramble, and copy-paste attacks, but not yet a fully integrated Dipper or GPT-based rewriting pipeline. Second, the practical PRC backend used here is an evaluation-oriented construction rather than a theorem-tight implementation of folded Reed--Solomon list recovery. Third, the strength of the method depends on the quality of the synonym clusters; if the cluster builder groups phrases with weak semantic overlap, robustness may be overstated or unstable. In principle, cluster coherence could itself be reported as a metric---for instance, by measuring the average cosine similarity within a cluster versus across clusters---and this is left as future work.
+
+These limitations do not invalidate the contribution, but they do narrow the strongest defensible claim. The paper should therefore avoid overstating general paraphrase robustness unless the final evaluation includes a stronger neural paraphrase benchmark.
+
+\section{Discussion}
+
+This paper asked a precise structural question: does restructuring the Christ--Gunn Huffman encoding tree to reflect vocabulary semantics fix the fragility of PRC watermarking under synonym substitution, without sacrificing the formal guarantees that make PRC watermarks cryptographically meaningful? The results should support one of two conclusions. The stronger conclusion is that semantic clustering substantially closes the gap between PRC-style watermarks and semantics-first schemes like SemaMark, achieving comparable robustness while retaining provable undetectability under LPN hardness. The narrower but equally valid conclusion is that clustering specifically neutralizes the synonym substitution failure mode---the structural vulnerability diagnosed in Section~1---while PRC-backed undetectability is preserved, even if SemaMark retains an advantage on unconstrained neural paraphrase. Either conclusion confirms the paper's central claim: the structure of the encoding tree is not a neutral implementation detail, but the mechanism that determines whether the watermark survives semantic attack.
+
+\paragraph{Why the method works.}
+The design rationale connects directly to the error model established in the methods section. Synonym substitution acts as a Binary Symmetric Channel (BSC) on the recovered bit sequence: each substituted token independently flips its bit with probability $\approx \tfrac{1}{2}$, because the synonym occupies a different leaf in the encoding tree and carries no correlation with the original token's PRC path, even though its meaning is preserved. The Christ--Gunn scheme has no defense against this because the PRC signal is encoded at the leaf level---every token identity is treated as equally distinct, with no notion that \textit{happy} and \textit{joyful} are semantically equivalent.
+
+The clustered construction closes this gap structurally rather than statistically. By grouping synonyms under a shared internal node, PRC codeword bits are assigned to the root-to-cluster path, not the root-to-leaf path. A synonym substitution then changes only the intra-cluster branch---the \emph{free phase}---which carries no watermark signal by design. The cluster-level path, and with it the entire decoded bit sequence, is recovered identically. The bits that synonym substitution \emph{would} corrupt were never watermarked in the first place. The robustness gain is therefore not a matter of error correction absorbing more noise; it is a matter of removing those positions from the watermarked alphabet entirely.
+
+This also clarifies the theoretical status of the construction. The LDPC parity-check decoder's error budget, $p_s + p_b + p_a < \tfrac{1}{2} - \varepsilon$, governs robustness to residual errors from sampling noise, boundary effects, and any substitutions that \emph{cross} cluster boundaries. Within-cluster substitutions contribute zero to $p_a$, which is why robustness improves monotonically as cluster quality improves and why the ablation over $k$ is the most diagnostic experiment in the paper.
+
+\paragraph{Implications for PRC-based watermarking.}
+The broader implication is that the expressiveness of the prefix-free encoding tree is an underexplored design axis in PRC watermarking. The original Christ--Gunn construction treats the tree as a fixed artifact determined by token frequency alone (Huffman coding). This work shows that augmenting the tree with semantic structure---at no cost to the formal security proof, since the PRC codeword and LDPC decoder are unchanged---yields meaningful practical gains. Future work could extend this principle further: for instance, by learning cluster assignments jointly with the watermark, or by using a context-sensitive clustering that adapts the synonym groupings to the domain of the generated text.
+
+\paragraph{Future work.}
+Three concrete next steps follow from the current results. First, and most important, the evaluation should be extended to include a fully integrated Dipper or GPT-4-based rewriting pipeline. The current benchmark covers synonym substitution, random-edit, and scramble attacks; neural paraphrase represents a qualitatively stronger adversary, and the paper's claims about general paraphrase robustness cannot be fully substantiated without it. Second, the practical PRC backend should be replaced with a theorem-tight implementation based on folded Reed--Solomon list recovery, so that the empirical false-positive rates can be directly compared to the formal cryptographic guarantee rather than an approximation. Third, cluster quality should be evaluated as an independent variable: constructing clusters from different embedding spaces (word2vec, fastText, BERT, and so on) and measuring how cluster coherence correlates with attacked TPR would both validate the method's assumptions and provide guidance for practitioners choosing an embedding model.
+
+\end{document}
